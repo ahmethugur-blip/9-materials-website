@@ -543,31 +543,75 @@ contactForm?.addEventListener("submit", async (e) => {
     whatsappSendBtn.setAttribute("href", waUrl);
   }
 
-  const endpoint = SITE_CONFIG.EXTERNAL_FORM_ENDPOINT || SITE_CONFIG.CONTACT_API_ENDPOINT;
-
   if (submitBtn) submitBtn.disabled = true;
   if (submitBtnText) submitBtnText.textContent = "Sending...";
 
   let delivered = false;
-  try {
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-    if (resp.ok) {
-      const json = await resp.json().catch(() => ({ ok: true }));
-      delivered = json.ok !== false;
+  let deliveryChannel = "";
+
+  // 1. Try Vercel serverless API (/api/contact) first when available
+  if (SITE_CONFIG.CONTACT_API_ENDPOINT) {
+    try {
+      const resp = await fetch(SITE_CONFIG.CONTACT_API_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        const json = await resp.json().catch(() => ({ ok: true }));
+        if (json.ok !== false) {
+          delivered = true;
+          deliveryChannel = "api";
+        }
+      }
+    } catch {
+      delivered = false;
     }
-  } catch {
-    delivered = false;
-  } finally {
-    if (submitBtn) submitBtn.disabled = false;
-    if (submitBtnText) submitBtnText.textContent = "Send your message";
   }
+
+  // 2. Fallback to zero-key FormSubmit AJAX email delivery (works on Vercel & GitHub Pages)
+  if (!delivered && SITE_CONFIG.FORMSUBMIT_EMAIL) {
+    try {
+      const formSubmitResp = await fetch(
+        `https://formsubmit.co/ajax/${encodeURIComponent(SITE_CONFIG.FORMSUBMIT_EMAIL)}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            _subject: `[9 Materials Inquiry] ${payload.material} — ${payload.name}`,
+            _replyto: payload.email,
+            _template: "table",
+            _captcha: "false",
+            _honey: payload.website,
+            Role: payload.role,
+            Name: payload.name,
+            Email: payload.email,
+            Company: payload.company || "Not provided",
+            Material: payload.material,
+            Message: payload.message,
+          }),
+        }
+      );
+      if (formSubmitResp.ok) {
+        const json = await formSubmitResp.json().catch(() => ({}));
+        if (json.success === "true" || json.success === true) {
+          delivered = true;
+          deliveryChannel = "email";
+        }
+      }
+    } catch {
+      delivered = false;
+    }
+  }
+
+  if (submitBtn) submitBtn.disabled = false;
+  if (submitBtnText) submitBtnText.textContent = "Send your message";
 
   if (briefPreview) briefPreview.textContent = briefText;
 
@@ -575,7 +619,9 @@ contactForm?.addEventListener("submit", async (e) => {
     if (confirmationTitle) confirmationTitle.textContent = "Message sent to 9 Materials";
     if (confirmationDesc) {
       confirmationDesc.textContent =
-        "Thank you — your project inquiry was delivered directly to our team. We'll follow up shortly.";
+        deliveryChannel === "email"
+          ? "Thank you — your project inquiry has been dispatched by email to our team. You can also message us directly on WhatsApp below."
+          : "Thank you — your project inquiry was delivered directly to our team. We'll follow up shortly.";
     }
     contactForm.reset();
     selectRole("Specifier / Architect");
@@ -583,7 +629,7 @@ contactForm?.addEventListener("submit", async (e) => {
     if (confirmationTitle) confirmationTitle.textContent = "Inquiry brief ready to send";
     if (confirmationDesc) {
       confirmationDesc.textContent =
-        "Email delivery activates automatically once deployed on Vercel with RESEND_API_KEY and CONTACT_TO_EMAIL (or a Formspree URL). In preview mode, send this brief directly via WhatsApp or copy it below.";
+        "Could not reach the email relay from this network — send your structured brief directly via WhatsApp (+90 532 316 14 54) or copy it below.";
     }
   }
 
