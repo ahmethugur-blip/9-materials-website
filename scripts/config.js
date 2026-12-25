@@ -1,14 +1,14 @@
 /**
  * 9 MATERIALS — Runtime Configuration
  *
- * When deployed on Vercel, `/api/contact` automatically handles email delivery
- * via Resend once `RESEND_API_KEY` and `CONTACT_TO_EMAIL` are set in Vercel.
- *
- * Alternatively, if deploying on static-only hosting (GitHub Pages / Netlify),
- * paste your Formspree or Web3Forms endpoint URL into `EXTERNAL_FORM_ENDPOINT`.
+ * Delivery priority:
+ * 1. Vercel Serverless API (`/api/contact`) when deployed with RESEND_API_KEY.
+ * 2. Automatic email delivery via FormSubmit AJAX (`FORMSUBMIT_EMAIL`) — works on
+ *    both Vercel and GitHub Pages without extra API keys.
+ * 3. Instant WhatsApp (+90 532 316 14 54) & clipboard brief handoff.
  */
 export const SITE_CONFIG = {
   CONTACT_API_ENDPOINT: "/api/contact",
-  EXTERNAL_FORM_ENDPOINT: "",
+  FORMSUBMIT_EMAIL: "ahmet.h.ugur@gmail.com",
   WHATSAPP_NUMBER: "905323161454",
 };
